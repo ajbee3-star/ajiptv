@@ -10,7 +10,7 @@ on:
       release_tag:
         description: 'Release tag to publish (e.g. v1.0.14 or v1.0.15)'
         required: false
-        default: 'v1.0.14'
+        default: ''
 
 permissions:
   contents: write
@@ -19,6 +19,8 @@ jobs:
   build-tv-apks:
     name: Compile Signed Fire TV & Google TV APKs
     runs-on: ubuntu-latest
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
     outputs:
       version: ${{ steps.ver.outputs.version }}
       tag_name: ${{ steps.ver.outputs.tag_name }}
@@ -37,8 +39,17 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Verify Preinstalled Runner Android SDK & Licenses
+        run: |
+          export ANDROID_SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          export ANDROID_HOME="$ANDROID_SDK_ROOT"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> $GITHUB_ENV
+          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT" >> $GITHUB_ENV
+          SDKMGR=$(find "$ANDROID_HOME" -name "sdkmanager" -type f | head -n 1)
+          if [[ -n "$SDKMGR" ]]; then
+            yes | "$SDKMGR" --sdk_root="$ANDROID_HOME" --licenses > /dev/null 2>&1 || true
+            "$SDKMGR" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-34" "build-tools;34.0.0" > /dev/null
+          fi
 
       - name: Stamp Repo Slug & Resolve Version
         id: ver
@@ -60,18 +71,21 @@ jobs:
 
       - name: Install Capacitor & Initialize Android Project
         run: |
-          npm install
+          npm install --no-audit --no-fund
+          rm -rf android
           npx cap add android
           npx cap sync android
+          echo "sdk.dir=$ANDROID_HOME" > android/local.properties
 
       - name: Assemble Signed Google TV APK (com.ajiptv.googletv)
         run: |
           node configure-tv-platform.mjs --target=googletv
           cd android
           chmod +x gradlew
-          ./gradlew assembleRelease
+          ./gradlew assembleRelease --no-daemon --stacktrace
           cd ..
           GTV_APK=$(find android/app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          test -f "$GTV_APK"
           cp "$GTV_APK" "AJIPTV-GoogleTV-Beta-${{ steps.ver.outputs.version }}.apk"
           cp "$GTV_APK" "AJIPTV-GoogleTV-Latest.apk"
 
@@ -79,9 +93,10 @@ jobs:
         run: |
           node configure-tv-platform.mjs --target=firetv
           cd android
-          ./gradlew clean assembleRelease
+          ./gradlew clean assembleRelease --no-daemon --stacktrace
           cd ..
           FTV_APK=$(find android/app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          test -f "$FTV_APK"
           cp "$FTV_APK" "AJIPTV-FireTV-Beta-${{ steps.ver.outputs.version }}.apk"
           cp "$FTV_APK" "AJIPTV-FireTV-Latest.apk"
 
@@ -107,11 +122,12 @@ jobs:
           node-version: '20'
 
       - name: Stamp Repo Slug & Build Electron Windows Installers
+        shell: cmd
         run: |
-          echo '{"repoSlug": "${{ github.repository }}"}' | Out-File -Encoding utf8 www/github-repo.json
-          npm pkg set version="${{ needs.build-tv-apks.outputs.version }}"
-          npm install
-          npm run dist:win
+          echo {"repoSlug": "${{ github.repository }}"}> www\github-repo.json
+          call npm pkg set version="${{ needs.build-tv-apks.outputs.version }}"
+          call npm install --no-audit --no-fund
+          call npm run dist:win
 
       - name: Upload Windows EXE Artifacts
         uses: actions/upload-artifact@v4
