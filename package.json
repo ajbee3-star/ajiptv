@@ -8,19 +8,17 @@
   "license": "MIT",
   "scripts": {
     "start": "electron .",
-    "dist:win": "electron-builder --win --x64",
-    "dist": "electron-builder --win --x64",
+    "dist:win": "electron-builder --win --x64 --publish never",
+    "dist": "electron-builder --win --x64 --publish never",
     "patch-tv": "node configure-google-tv.mjs",
     "sync:tv": "cap sync android && node configure-google-tv.mjs",
     "patch-googletv": "node configure-tv-platform.mjs --target=googletv",
     "patch-firetv": "node configure-tv-platform.mjs --target=firetv"
   },
-  "dependencies": {
+  "devDependencies": {
     "@capacitor/android": "^6.2.0",
     "@capacitor/cli": "^6.2.0",
-    "@capacitor/core": "^6.2.0"
-  },
-  "devDependencies": {
+    "@capacitor/core": "^6.2.0",
     "electron": "^33.2.0",
     "electron-builder": "^25.1.8"
   },

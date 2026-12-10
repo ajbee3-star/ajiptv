@@ -28,13 +28,13 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Set up Node.js 20
+      - name: Set up Node.js 24
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '24'
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
           java-version: '17'
@@ -54,7 +54,7 @@ jobs:
       - name: Stamp Repo Slug & Resolve Version
         id: ver
         run: |
-          echo "{\"repoSlug\": \"${{ github.repository }}\"}" > www/github-repo.json
+          node -e "const fs=require('fs'); fs.writeFileSync('www/github-repo.json', JSON.stringify({repoSlug: '${{ github.repository }}'}, null, 2));"
           INPUT_TAG="${{ github.event.inputs.release_tag }}"
           if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
             TAG="${{ github.ref_name }}"
@@ -65,7 +65,7 @@ jobs:
             TAG="v${PKG_V}"
           fi
           CLEAN_V="${TAG#v}"
-          npm pkg set version="$CLEAN_V"
+          node -e "const fs=require('fs'); const p=JSON.parse(fs.readFileSync('package.json','utf8')); p.version='${CLEAN_V}'; fs.writeFileSync('package.json', JSON.stringify(p, null, 2));"
           echo "version=$CLEAN_V" >> $GITHUB_OUTPUT
           echo "tag_name=$TAG" >> $GITHUB_OUTPUT
 
@@ -112,22 +112,23 @@ jobs:
     name: Compile Windows Desktop Setup & Portable EXE
     runs-on: windows-latest
     needs: build-tv-apks
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Set up Node.js 20
+      - name: Set up Node.js 24
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '24'
 
       - name: Stamp Repo Slug & Build Electron Windows Installers
-        shell: cmd
+        shell: bash
         run: |
-          echo {"repoSlug": "${{ github.repository }}"}> www\github-repo.json
-          call npm pkg set version="${{ needs.build-tv-apks.outputs.version }}"
-          call npm install --no-audit --no-fund
-          call npm run dist:win
+          node -e "const fs=require('fs'); fs.writeFileSync('www/github-repo.json', JSON.stringify({repoSlug: '${{ github.repository }}'}, null, 2)); const p=JSON.parse(fs.readFileSync('package.json','utf8')); delete p.dependencies; p.version='${{ needs.build-tv-apks.outputs.version }}'; fs.writeFileSync('package.json', JSON.stringify(p, null, 2));"
+          npm install --no-audit --no-fund
+          npx electron-builder --win --x64 --publish never
 
       - name: Upload Windows EXE Artifacts
         uses: actions/upload-artifact@v4
