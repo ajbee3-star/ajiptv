@@ -1,0 +1,66 @@
+{
+  "name": "ajiptv-suite",
+  "productName": "AJIPTV",
+  "version": "1.0.14",
+  "description": "AJIPTV Beta v1.0.14 \u2014 Tri-Platform Suite (Windows Desktop EXE + Google TV APK + Amazon Fire TV APK) with 1-Click Release Publisher & In-App GitHub Auto-Updater",
+  "main": "main.js",
+  "author": "AJIPTV",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win --x64",
+    "dist": "electron-builder --win --x64",
+    "patch-tv": "node configure-google-tv.mjs",
+    "sync:tv": "cap sync android && node configure-google-tv.mjs",
+    "patch-googletv": "node configure-tv-platform.mjs --target=googletv",
+    "patch-firetv": "node configure-tv-platform.mjs --target=firetv"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.2.0",
+    "@capacitor/cli": "^6.2.0",
+    "@capacitor/core": "^6.2.0"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.ajiptv.desktop",
+    "productName": "AJIPTV",
+    "files": [
+      "main.js",
+      "preload.js",
+      "www/**/*",
+      "assets/**/*"
+    ],
+    "win": {
+      "icon": "assets/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "AJIPTV",
+      "artifactName": "AJIPTV-Windows-Beta-${version}-Setup.exe"
+    },
+    "portable": {
+      "artifactName": "AJIPTV-Windows-Beta-${version}-Portable.exe"
+    }
+  }
+}
